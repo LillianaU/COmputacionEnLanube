@@ -26,4 +26,8 @@ Este proyecto es un mapa mental interactivo basado en web que visualiza los conc
 ## Configuración y Uso
 1. Clona el repositorio:
    ```bash
-   git clone https://github.com/tu-repositorio/mapa-mental-computacion-nube.git
+   gh repo clone LillianaU/COmputacionEnLanube
+## navegación
+1. ver
+   ```bash
+      https://lillianau.github.io/COmputacionEnLanube/
