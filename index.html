@@ -1,0 +1,230 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Mental: Computación en la Nube</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+        #chart {
+            width: 100vw;
+            height: 100vh;
+        }
+        .node circle {
+            fill: #4ecca3;
+            stroke: #fff;
+            stroke-width: 2px;
+        }
+        .node text {
+            fill: #fff;
+            font-size: 14px;
+            pointer-events: none;
+        }
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+        }
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 8px;
+            border-radius: 4px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+    <div id="chart"></div>
+    <div class="tooltip" style="display: none;"></div>
+
+    <script>
+        // Datos del mapa mental
+        const nodes = [
+            { id: "Computación en la Nube", group: "central", desc: "Modelo para acceder a recursos informáticos (servidores, almacenamiento, software) vía internet." },
+            // Tipos de Nube
+            { id: "Nube Pública", group: "tipo", desc: "Recursos compartidos por múltiples clientes, gestionados por un proveedor (AWS, Azure)." },
+            { id: "Nube Privada", group: "tipo", desc: "Recursos dedicados a una organización, mayor seguridad (VMware)." },
+            { id: "Nube Híbrida", group: "tipo", desc: "Combina pública y privada, flexibilidad (Azure + servidores locales)." },
+            { id: "Nube Comunitaria", group: "tipo", desc: "Infraestructura compartida entre organizaciones similares (gobiernos)." },
+            // Modelos de Servicio
+            { id: "SaaS", group: "modelo", desc: "Software listo para usar (Salesforce, Google Workspace)." },
+            { id: "PaaS", group: "modelo", desc: "Plataforma para desarrollar apps (Heroku, Firebase)." },
+            { id: "IaaS", group: "modelo", desc: "Infraestructura virtualizada (AWS EC2, S3)." },
+            { id: "FaaS", group: "modelo", desc: "Funciones sin servidor (AWS Lambda)." },
+            // Ejemplos
+            { id: "Salesforce", group: "ejemplo_saas", desc: "CRM para gestión de clientes." },
+            { id: "Google Workspace", group: "ejemplo_saas", desc: "Herramientas de productividad (Docs, Sheets)." },
+            { id: "Heroku", group: "ejemplo_paas", desc: "Plataforma para desplegar aplicaciones web." },
+            { id: "AWS EC2", group: "ejemplo_iaas", desc: "Servidores virtuales para aplicaciones." },
+            { id: "AWS Lambda", group: "ejemplo_faas", desc: "Ejecución de funciones por eventos." },
+            // Administración
+            { id: "Proveedores", group: "admin", desc: "Gestionan hardware y virtualización (AWS, Azure)." },
+            { id: "TI/DevOps", group: "admin", desc: "Configuran IaaS y PaaS." },
+            { id: "Desarrolladores", group: "admin", desc: "Escriben código para PaaS/FaaS." },
+            { id: "Usuarios Finales", group: "admin", desc: "Usan SaaS con mínima configuración." }
+        ];
+
+        const links = [
+            // Conexiones desde el nodo central
+            { source: "Computación en la Nube", target: "Nube Pública" },
+            { source: "Computación en la Nube", target: "Nube Privada" },
+            { source: "Computación en la Nube", target: "Nube Híbrida" },
+            { source: "Computación en la Nube", target: "Nube Comunitaria" },
+            { source: "Computación en la Nube", target: "SaaS" },
+            { source: "Computación en la Nube", target: "PaaS" },
+            { source: "Computación en la Nube", target: "IaaS" },
+            { source: "Computación en la Nube", target: "FaaS" },
+            // Conexiones entre modelos y ejemplos
+            { source: "SaaS", target: "Salesforce" },
+            { source: "SaaS", target: "Google Workspace" },
+            { source: "PaaS", target: "Heroku" },
+            { source: "IaaS", target: "AWS EC2" },
+            { source: "FaaS", target: "AWS Lambda" },
+            // Conexiones con administración
+            { source: "SaaS", target: "Usuarios Finales" },
+            { source: "PaaS", target: "Desarrolladores" },
+            { source: "IaaS", target: "TI/DevOps" },
+            { source: "FaaS", target: "Desarrolladores" },
+            { source: "Nube Pública", target: "Proveedores" },
+            { source: "Nube Privada", target: "TI/DevOps" },
+            { source: "Nube Híbrida", target: "TI/DevOps" }
+        ];
+
+        // Configuración del gráfico
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        const svg = d3.select("#chart")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height);
+
+        const simulation = d3.forceSimulation(nodes)
+            .force("link", d3.forceLink(links).id(d => d.id).distance(100))
+            .force("charge", d3.forceManyBody().strength(-200))
+            .force("center", d3.forceCenter(width / 2, height / 2));
+
+        // Líneas (enlaces)
+        const link = svg.append("g")
+            .attr("class", "link")
+            .selectAll("line")
+            .data(links)
+            .enter().append("line")
+            .attr("stroke-width", 2);
+
+        // Nodos
+        const node = svg.append("g")
+            .attr("class", "node")
+            .selectAll("g")
+            .data(nodes)
+            .enter().append("g");
+
+        node.append("circle")
+            .attr("r", d => d.group === "central" ? 15 : 8)
+            .attr("fill", d => {
+                if (d.group === "central") return "#ff6b6b";
+                if (d.group === "tipo") return "#4ecca3";
+                if (d.group === "modelo") return "#45aaf2";
+                if (d.group.includes("ejemplo")) return "#feca57";
+                return "#ff9f43";
+            });
+
+        node.append("text")
+            .attr("dx", 12)
+            .attr("dy", ".35em")
+            .text(d => d.id);
+
+        // Tooltip
+        const tooltip = d3.select(".tooltip");
+        node.on("mouseover", function(event, d) {
+            tooltip.style("display", "block")
+                .html(d.desc)
+                .style("left", (event.pageX + 10) + "px")
+                .style("top", (event.pageY - 10) + "px");
+        })
+        .on("mouseout", () => tooltip.style("display", "none"));
+
+        // Interactividad: arrastrar nodos
+        node.call(d3.drag()
+            .on("start", dragstarted)
+            .on("drag", dragged)
+            .on("end", dragended));
+
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Actualización de posiciones
+        simulation.on("tick", () => {
+            link
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            node
+                .attr("transform", d => `translate(${d.x},${d.y})`);
+        });
+    </script>
+</body>
+</html>
